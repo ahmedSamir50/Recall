@@ -11,6 +11,9 @@ TestResults/
 *.sln.docstates
 .vs/
 .idea/
+.codegraph/
+.agents/
+.cursor/
 
 # Downloaded models and local indexes (not source)
 tests/Recall.IntegrationTests/TestAssets/embeddinggemma-2-text/
@@ -55,9 +58,7 @@ Desktop.ini
 .DS_Store
 /android.log
 BenchmarkDotNet.Artifacts/**/*
-# src/Recall.Maui/Platform and src/Recall.Maui/Platforms are custom platform source. Do not ignore them.
-.codegraph/
-.cursor/
+# src/Recall.Maui/Platform and src/Recall.Maui/Platforms are custom platform source. Do not ignore thaph/
 docs/**/*.bak*
 **/*.log
 .githooks/strip-coauthor.ps1
