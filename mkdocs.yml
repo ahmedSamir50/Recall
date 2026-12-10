@@ -108,6 +108,7 @@ nav:
   - Testing: testing.md
   - Glossary: glossary.md
   - Plan: plan.md
+  - ASAP remediation queue: asap-remediation.md
   - Launch posts: launch-posts.md
   - Debug local reset: debug-local-reset.md
   - Retired:
