@@ -9,11 +9,11 @@ trigger: always_on
 
 ## Planning trigger
 
-If the user message contains `@recall:` or `@reacall:`, or asks for a project, milestone, phase, or feature plan:
+If the user message contains `@recall:`, `@reacall:`, `/plan`, or asks for a project, milestone, phase, or feature plan:
 
 1. Read `.agents/skills/recall-expert-harness/SKILL.md` and follow `planning-chain.md`.
 2. Do not launch expert subagents. Sign the panel in this chat after one read of the shared files. A subagent per expert re-reads the same canon, rules, InitDocs, and worktree in a fresh context and multiplies the token cost by the panel size. That is forbidden for every plan, review, and follow-up.
-3. Write each sign-off once, under `## Expert sign-offs` in the plan. The chat reply is the synthesis. Do not paste the YAML in the chat as well.
+3. Always write the plan as a **Plan Mode Artifact file** (`<appDataDir>/brain/<conversation-id>/<plan_name>.md` with `ArtifactMetadata: { UserFacing: true, RequestFeedback: true, Summary: ... }`) so the user can always view the file, leave review comments, and click Proceed. Write each sign-off once, under `## Expert sign-offs` inside that plan artifact. The chat reply is the synthesis. Do not paste the YAML in the chat as well.
 4. Do not hide dissent, and do not treat agreement as valid without a checked list.
 5. Do not start implementation in that turn.
 6. A plan with no execution manifest is not executable. Do not approve it. The manifest names every file path, type and method signature, branch including the failure, literal, Arabic and English sentence, and test assertion. A heading with an empty list does not count.
@@ -37,11 +37,11 @@ When the user says to close a task, epic, or phase, that plan finishes it. The m
 
 ## Sign-off effort
 
-Write the YAML once, in the plan. Confidence is an honest account of the check. Do not round it up, and do not use a low number in place of doing the check.
+Write the YAML once, inside the Plan Mode Artifact file under `## Expert sign-offs`. Confidence is an honest account of the check. Do not round it up, and do not use a low number in place of doing the check.
 
-The first line under `## Expert sign-offs` is `Direct:` and one or more ids from `panel.md`. An id not on that line is advisory. Do not write an advisory list. Do not search for an expert who is not in that table.
+The first line under `## Expert sign-offs` is `Direct:` and one or more ids from `panel.md` (the main related experts for that plan). An id not on that line is advisory. Do not write an advisory list. Do not search for an expert who is not in that table.
 
-Check each row once. When that check finds a gap the loaded files can close, close the gap in memory before writing the plan, then score the closed check once. Write the plan file once and stop — do not edit the plan file again to re-check it in the same turn, and do not open new repo files mid-sign-off to chase secondary nitpicks. That second score is final and stays honest. A third pass is a loop: do not re-read the harness, do not re-list the experts, and do not think the check through again.
+**Honest ≥ 95% confidence target for `Direct:` experts:** Check each row once. When that check finds any closable codebase, design, spec, or test gap, close it in memory before writing the plan so every main related (`Direct:`) expert reaches an **honest confidence ≥ 95%**, then score the closed check once. Write the plan artifact once and stop — do not edit the plan file again to re-check it in the same turn, and do not open new repo files mid-sign-off to chase secondary nitpicks. That second score is final and stays honest. A third pass is a loop: do not re-read the harness, do not re-list the experts, and do not think the check through again. If an unmeasured runtime, hardware, or external dependency genuinely prevents an honest ≥ 95%, keep the honest lower score — never fake or inflate it.
 
 On a follow-up turn for the same plan, freeze unchanged sections and already-approved rows. Re-check only the experts whose rows changed or had an open gap (`push-back`, `block`, or `approve-with-conditions`). Do not invent new nitpicks on unchanged sections; flag only newly introduced contradictions or canon violations so the plan converges instead of looping.
 

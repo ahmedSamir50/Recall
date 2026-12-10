@@ -13,9 +13,9 @@ Recall is a local-only .NET 10 MAUI Blazor Hybrid app: EmbeddingGemma 2 through 
 
 ## Planning trigger
 
-A message that contains `@recall:` or `@reacall:`, or that asks for a project, milestone, phase, or feature plan, runs the full panel in this chat. Follow [planning-chain.md](planning-chain.md). Do not launch expert subagents. Do not draft the plan yourself and then ask the experts to nod.
+A message that contains `@recall:`, `@reacall:`, `/plan`, or that asks for a project, milestone, phase, or feature plan, runs the full panel in this chat and ALWAYS writes the plan as an Antigravity **Plan Mode Artifact file** (`UserFacing: true`, `RequestFeedback: true`) so the user can review, comment, and click Proceed. Follow [planning-chain.md](planning-chain.md). Do not launch expert subagents. Do not draft the plan yourself and then ask the experts to nod.
 
-Each expert returns the block in [sign-off.md](sign-off.md). The parent writes that YAML once, in the plan. A later gate is a new user message, and that turn does not re-sign itself. The chat reply is the synthesis and does not paste the YAML again. Rubber-stamping fails the chain. Close a gap the loaded files can close, then score the closed check once. That second score is final and stays honest. A third pass is a loop. The user does not ask for the sign-off. The user is the approval gate. A low score does not stop the turn.
+Each expert returns the block in [sign-off.md](sign-off.md). The parent writes that YAML once, inside the Plan Mode Artifact file under `## Expert sign-offs`. A later gate is a new user message, and that turn does not re-sign itself. The chat reply is the synthesis and does not paste the YAML again. Rubber-stamping fails the chain. Close every gap the loaded files can close so main related (`Direct:`) experts reach an **honest confidence ≥ 95%**, then score the closed check once. That second score is final and stays honest — never inflate a score when a real unmeasured/external dependency remains. A third pass is a loop. The user does not ask for the sign-off. The user is the approval gate. A low score does not stop the turn.
 
 ## Other work
 
