@@ -2,13 +2,14 @@
 $ErrorActionPreference = 'Stop'
 
 $root = Resolve-Path (Join-Path $PSScriptRoot '..\..')
-$agentsDir = Join-Path $root '.cursor/agents'
-$skillsDir = Join-Path $root '.cursor/skills'
+$agentsDir = Join-Path $root '.agents/agents'
+$skillsDir = Join-Path $root '.agents/skills'
 $harnessDir = Join-Path $skillsDir 'recall-expert-harness'
 $panelPath = Join-Path $harnessDir 'panel.md'
 $panelText = Get-Content -Raw -Path $panelPath
 $planningText = Get-Content -Raw -Path (Join-Path $harnessDir 'planning-chain.md')
-$ruleText = Get-Content -Raw -Path (Join-Path $root '.cursor/rules/recall-harness.mdc')
+$rulePath = Join-Path $root '.agents/rules/recall-harness.md'
+$ruleText = Get-Content -Raw -Path $rulePath
 
 $expected = @(
     'dotnet-architect',
@@ -94,7 +95,7 @@ $loopPhrases = @(
 )
 foreach ($loopPhrase in $loopPhrases) {
     foreach ($loopFile in @(
-        (Join-Path $root '.cursor/rules/recall-harness.mdc'),
+        $rulePath,
         (Join-Path $harnessDir 'sign-off.md'),
         (Join-Path $harnessDir 'planning-chain.md'),
         (Join-Path $harnessDir 'SKILL.md'),
@@ -109,7 +110,7 @@ foreach ($loopPhrase in $loopPhrases) {
 
 $sampleAsDefinition = 'On an architecture plan that includes'
 foreach ($sampleFile in @(
-    (Join-Path $root '.cursor/rules/recall-harness.mdc'),
+    $rulePath,
     (Join-Path $harnessDir 'sign-off.md')
 )) {
     $sampleText = Get-Content -Raw -Path $sampleFile
@@ -129,7 +130,7 @@ $confidenceFloor = @(
     'not held to 96'
 )
 $confidenceFiles = @(
-    (Join-Path $root '.cursor/rules/recall-harness.mdc'),
+    $rulePath,
     (Join-Path $harnessDir 'planning-chain.md'),
     (Join-Path $harnessDir 'sign-off.md'),
     (Join-Path $skillsDir 'recall-expert-harness/SKILL.md')
@@ -150,17 +151,25 @@ $fanOut = @(
     'Research the plan against this skill, the canon, and the repo'
 )
 $scanRoots = @(
-    (Join-Path $root '.cursor/rules'),
-    (Join-Path $root '.cursor/agents'),
-    (Join-Path $root '.cursor/skills')
+    (Join-Path $root '.agents/rules'),
+    (Join-Path $root '.agents/agents'),
+    (Join-Path $root '.agents/skills')
 )
 foreach ($phrase in $fanOut) {
     foreach ($scanRoot in $scanRoots) {
-        $hits = Get-ChildItem -LiteralPath $scanRoot -Recurse -File -Include *.md,*.mdc |
+        $hits = Get-ChildItem -LiteralPath $scanRoot -Recurse -File -Include *.md |
             Select-String -SimpleMatch -Pattern $phrase
         foreach ($hit in $hits) {
             $failures.Add("Fan-out phrase still present: $phrase ($($hit.Path))")
         }
+    }
+}
+
+foreach ($scanRoot in $scanRoots) {
+    $staleHits = Get-ChildItem -LiteralPath $scanRoot -Recurse -File -Include *.md |
+        Select-String -Pattern '\.cursor/|disable-model-invocation|alwaysApply:'
+    foreach ($hit in $staleHits) {
+        $failures.Add("Legacy Cursor reference still present: $($hit.Line.Trim()) ($($hit.Path))")
     }
 }
 

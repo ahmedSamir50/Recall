@@ -6,4 +6,4 @@ Run once per clone:
 git config core.hooksPath .githooks
 ```
 
-`prepare-commit-msg` and `commit-msg` call hidden PowerShell once per commit and remove `Co-authored-by: Cursor <cursoragent@cursor.com>` if Cursor adds it. There is no Cursor `beforeShellExecution` hook on `git commit` (that blocked every agent commit and spawned extra shells).
+`prepare-commit-msg` and `commit-msg` call hidden PowerShell once per commit and remove injected AI agent `Co-authored-by:` trailers (Antigravity, Gemini, Cursor, etc.) if any tool adds one.
