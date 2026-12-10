@@ -17,5 +17,6 @@
 - [ADR 0017: OCR throughput and residency](0017-ocr-throughput.md)
 - [ADR 0018: OCR line merge and thread split](0018-ocr-merge-and-threads.md)
 - [ADR 0019: Retry clock and GPU cooldown](0019-retry-and-gpu-cooldown.md)
+- [ADR 0020: Audit reset and scientific gates](0020-audit-reset-and-scientific-gates.md)
 
 An open item is not an ADR.

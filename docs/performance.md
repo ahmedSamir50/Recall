@@ -1,119 +1,64 @@
-Status: open for the ship gate. The desktop row is recorded.
+Status: open for the ship gate (unified 10 Dec 2026 per ADR 0020). Previous 1,000-identical-vector and stale ONNX runs are invalidated as ship proofs.
 
-## Two sources
+## Canonical v1.0 Performance Specification
 
-Plan task 2.2.5 names insert ≤5 ms, hybrid top-20 ≤200 ms mobile and ≤25 ms desktop, encoder load ≤1000 ms mobile and ≤800 ms desktop, and says encoder load is not added into query time.
+One canonical target table replaces the two previously conflicting tables (old task `2.2.5` vs. old `performance` skill):
 
-The recorded desktop run is `InsertOne` mean 30.66 us, `HybridTop20` mean 2,202.43 us, and `LoadTextEncoder` mean 727.3 ms.
-
-Task 2.2.5 is done on that desktop run. Task A.2.9 is done on adb serial `emulator-5554` (1 GB RAM): `Host: emulator`, `HybridTop20 mean 135.37 ms`, `LoadTextEncoder mean 886.14 ms`. The mobile lines are 200 ms and 1000 ms. Recall.Benchmarks is a Windows net10.0 executable. An emulator label is not a phone number.
-
-The performance skill table names a different query p95, ≤50 ms mobile and ≤20 ms desktop at 100k items, and a different desktop insert, ≤2 ms.
-
-That skill table is not the 2.2.5 run, and this page does not choose between them.
-
-U1 has no ship disk number. The old 80 MB and 150 MB figures are not targets.
-
-U2 has no ship RSS number. The old 400 MB warmup figure is not a target. Float16 inference is forbidden. The int8 text file is about 314 MB on disk, and that is not an RSS budget.
-
-Do not enable `QuantizeType` to chase a size. Turning it on builds a second index and does not shrink the file.
-
-## Ingest memory, measured 2 November 2026
-
-| Probe | Input | Result |
-|---|---|---|
-| Planner, one sentence then a boundary-free body | 5,007 characters | dead loop before the fix; 1,057 MB allocated in five seconds; one patch after the fix in 4 ms |
-| Planner, boundary-free body | 20,007 characters | 3 patches at the 7680 hard cap, zero backward overlap |
-| Store append, one row | 200 / 1,000 / 3,000 / 7,000 / 11,000 rows | 0.11 / 0.48 / 1.40 / 3.16 / 5.27 MB allocated per call before the fix |
-| Planner, 1,328,889 characters | 600 sentences | 512 patches, truncated, 27 ms |
-
-The compiled-for-Release scratch project that produced these numbers lives outside the repository. The 64 GB machine is a sample, not a reference: the ceiling is computed per device from the formula on [Ingest memory budget](../features/ingest-memory-budget.md).
-
-## Encoder floor, measured 2 November 2026
-
-The probe opens `embeddinggemma-2-Q8_0.gguf` through `TextModelRuntime` and embeds a ~900-token text eight times. Run on this workstation, and then in the same probe under a Windows job-object memory cap, which .NET honours as the process memory limit, so the reported capacity is the constrained one.
-
-| Measure | Value |
-|---|---|
-| Weights on disk | 295.5 MB |
-| Framework base before the model | 24.3 MB |
-| Declared floor (weights + 1.25 GiB scratch + 256 MiB reserve + base) | 1.81 GB |
-| Working set after open | 618.5 MB |
-| Peak working set during embedding | 1,370.6 MB |
-| Measured cost above base | 1,346.2 MB |
-| llama.cpp compute buffers | 1,125.18 MiB device + 285.23 MiB host |
-| First embed, ~900 tokens | 151 ms |
-| Warm embed, ~900 tokens | 35-46 ms |
-
-| Job cap | Reported capacity | Verdict | Encoder opened |
+| Metric | Desktop (`win-x64`, ≥8 GB RAM) | Mobile (real `android-arm64` hardware) | Scale & Validity Rules |
 |---|---|---|---|
-| 2 GB | 1.50 GB | `BelowMinimum` | no |
-| 4 GB | 3.00 GB | `BelowMinimum` | no |
-| 8 GB | 6.00 GB | `Ok` | yes |
+| **Single vector insert (`InsertOne`)** | ≤ 5 ms (mean) | ≤ 10 ms (mean) | Diverse unit vectors (not identical `[1,0,0,...]`), real ZVec HNSW (`M=16`, `efConstruction=200`, float32). |
+| **Hybrid search top-20 (ZVec HNSW + BM25 `OR` + RRF `k=60`, `EfSearch=64`)** | ≤ 25 ms p95 at 10k; ≤ 50 ms p95 at 100k | ≤ 100 ms p95 at 10k; ≤ 200 ms p95 at 100k | Real diverse vectors + real text corpus; excludes query embed time (reported separately). |
+| **Warm text query embed (in-process `llama.cpp`, short search query)** | ≤ 50 ms p95 | ≤ 250 ms p95 | Real `llama.cpp` (`b11455` / `abeada3`) with `n_ctx = n_ubatch = 2048`. |
+| **Encoder cold load (`LoadTextEncoder`)** | ≤ 1,000 ms | ≤ 2,000 ms | Measured on **in-process `llama.cpp`**, NOT old ONNX Runtime. Not added into query latency. |
+| **Retrieval-first OCR throughput (`6.3.3`)** | ≤ 1.5 s/page (CPU) or faster with GPU EP | Measured on real `android-arm64` | Lightweight mobile readers, sane detector input size (not 8.7 MP `MaxSide = 4000`), single-pass routing/merge without wasteful unconditional double-reads. |
+| **Disk budget (`U1`) & RSS budget (`U2`)** | Open — derived from real `win-x64` measurement after `n_ubatch = 2048` | Open — derived from real `android-arm64` measurement after `n_ubatch = 2048` + mobile quant check (`U9`) | Every device class publishes measured **Minimum RAM** and **Recommended RAM**, enforced and warned in Arabic & English UI. |
 
-The warm embed is 35-46 ms on the Vulkan backend for a ~900-token text; the desktop cell of 8 ms is a shorter text and is not comparable. The cap runs prove the gate refuses a small device before the encoder is opened, instead of loading and then thrashing.
+> **Audit validity rule (ADR 0020):** Any benchmark run on identical vectors, an `android-x64` x86 emulator, or a superseded ONNX text runtime is **invalid** and cannot close `2.2.5` or `A.2.9`.
 
-## Token map and a full multi-patch file, measured 2 November 2026
+---
 
-`recall_embed_token_ends` caps its output at `RECALL_EMBED_MAX_TOKENS`, so a document longer than the context came back with a token map of exactly 7,680 entries. The planner read that as the end of the document and emitted one final patch holding every remaining character: a 308,006 character file produced 4 patches, the last of which tokenized to 56,899 tokens, and `recall_embed_embed` returned code 4. `LlamaTextTokenCounter.TokenEnds` now walks the text in 65,536 character windows so the map always covers the document.
+## Historical / Invalidated Measurements (Kept for Audit Trail Only)
 
-| Measure | Before | After |
-|---|---|---|
-| Token ends for a 308,006 character file | 7,680 | 63,006 |
-| Patches | 4 | 31 |
-| Largest patch | 56,899 tokens, embed failed with code 4 | 2,049 tokens |
-| Embedding the whole file | fails | 6,980 ms for 31 patches |
-| Peak working set during the run | not reached | 2,708.8 MB |
+### Invalidated Phase 2 / Addendum Benchmarks (Oct 2026 — Do Not Cite as Passing Gates)
 
-The single-embed peak above is 1,370.6 MB; a full 31-patch file peaked at 2,708.8 MB because the working set keeps pages the OS has not trimmed yet. The gate uses the larger of the declared floor and the recorded observation, so a device tightens itself after its first real file. The 32-token context guard keeps every patch, plus its title prefix, inside the 7,680-token context.
+- **Old desktop run (`2.2.5`, invalidated):** `InsertOne` mean 30.66 us, `HybridTop20` mean 2,202.43 us on **1,000 identical `[1,0,0,...]` vectors** (degenerate HNSW graph); `LoadTextEncoder` mean 727.3 ms measured on **deleted ONNX Runtime**, not `llama.cpp`; `EmbedOneSearchQueryAsync` unreported. Re-opened under `2.2.5`.
+- **Old emulator run (`A.2.9`, invalidated):** `HybridTop20` mean 135.37 ms, `LoadTextEncoder` mean 886.14 ms on **`emulator-5554` (`android-x64` x86 desktop CPU, 1,000 identical vectors)** — not a real ARM phone and not a v1 RID. Re-opened under `A.2.9`.
 
-## OCR, measured 4 November 2026
+### Pre-Reset Memory & `n_ubatch = 7680` Measurements (2 November 2026)
 
-The per-page split on the demo English phone report, Windows, CPU provider, 8 intra-op threads, 2 page workers, 300 DPI render. The command was the integration test `Ocr_DemoEnglishPage_ReturnsWordsFromPinnedReader` with `RECALL_OCR_PROGRESS=1`, and the numbers are its own progress lines.
+These measurements exposed why `n_ctx = n_batch = n_ubatch = 7680` broke phones and 8 GB laptops (leading to Decision 2 / ADR 0020 capping default/mobile context at `2048`):
 
-| Stage | Value |
+| Measure (old `n_ubatch = 7680`) | Value |
 |---|---|
-| render | 272 ms |
-| detector | 1,472 ms |
-| reader | 588 ms |
-| infer (detector + reader) | 2,105 ms |
-| characters stored | 153 |
+| Weights on disk (`embeddinggemma-2-Q8_0.gguf`) | 295.5 MB |
+| Framework base before model | 24.3 MB |
+| Old `llama.cpp` compute buffers (`n_ubatch = 7680`) | 1,125.18 MiB device + 285.23 MiB host (~1.41 GiB) |
+| Old declared floor (ADR 0016) | 1.81 GB (blocked 2 GB & 4 GB devices) |
+| Single ~900-token embed peak working set | 1,370.6 MB (warm 35–46 ms on Vulkan) |
+| 31-patch file (308,006 chars) peak working set | 2,708.8 MB (ratcheted 8 GB laptops into `Tight` / media-skipped!) |
 
-The detector is the cost, because `OcrDetectorResize.MaxSide = 4000` sends a 300 DPI page at about 8.7 MP while the model was benchmarked at about 0.92 MP. Capping the long side at 1280 was measured and reverted: it kept four of the five WER fixtures green and broke the Arabic invoice at 50.0% Arabic WER (14/28 edits) against an accepted 12/28.
+*Planner & store hardening probes (2 Nov 2026, remain valid):*
+- Boundary-free 5,007-char doc: 1 patch in 4 ms (fixed infinite loop).
+- 1,328,889-char doc: 512 patches truncated in 27 ms.
+- `recall_embed_token_ends` uncapped natively (`LlamaEmbedIntegrationTests.TokenEnds_RealLibrary_OneCall`): 204,838-byte doc → 39,285 ends in one call.
 
-### Provider probe, outside the repository
+### Pre-Reset OCR Measurements (4 November 2026 — Baseline That Triggered Decision 3 / ADR 0020)
 
-`Microsoft.Windows.AI.MachineLearning` 2.1.70 (ONNX Runtime 1.24.20260504.1 inside the package) binds `ppocrv6-small-det.onnx` and runs a `[1,3,960,960]` tensor. The app's `Microsoft.ML.OnnxRuntime` 1.31 native DLL has no DirectML entry point and throws `EntryPointNotFoundException`, so the shipped Windows default is CPU.
+Baseline on Windows CPU (`Microsoft.ML.OnnxRuntime` 1.31, no DirectML entry point, `MaxSide = 4000` sending ~8.7 MP to a ~0.92 MP detector, running both English & Arabic readers on every line):
 
-| Provider | Adapter | min / mean / max ms | Note |
-|---|---|---|---|
-| CPU (WinML ORT 1.24) | - | 150.0 / 161.4 / 184.3 | baseline |
-| DirectML | 0, Intel UHD | 205.7 / 209.9 / 219.9 | slower than CPU; `nvidia-smi` 0% |
-| DirectML | 1, NVIDIA RTX A4500 | 16.8 / 18.1 / 21.5 | `nvidia-smi` 14%, +418 MB GPU memory |
+| Stage (single demo English page) | Value |
+|---|---|
+| Render (300 DPI) | 272 ms |
+| Detector (`MaxSide = 4000`) | 1,472 ms |
+| Reader (both readers per line) | 588 ms |
+| Total infer | 2,105 ms |
 
-### Native token map
+External WinML ORT 1.24 DirectML probe on `[1,3,960,960]` proved GPU acceleration potential (adapter selection required — index 0 was Intel UHD):
+- CPU: 161.4 ms mean
+- DirectML adapter 0 (Intel UHD): 209.9 ms mean
+- DirectML adapter 1 (NVIDIA RTX A4500): **18.1 ms mean** (~9× speedup)
 
-`recall_embed_token_ends` now uses `cap = n_tokens`. One call on a 204,838-byte document returns 39,285 ends and a last end of 204,838, against the old 7,680-entry cap. The integration test is `LlamaEmbedIntegrationTests.TokenEnds_RealLibrary_OneCall`.
-
-### OCR corpus and the 80-page gate
-
-The corpus is local and git-ignored under `artifacts/ocr-golden/`: 80 validated Wikisource scans (30 Arabic, 30 English, 7 French, 7 German, 6 Spanish) plus the four demo phone captures, fetched 4 November 2026 by `tools/fetch-ocr-golden.ps1`. `manifest.csv` carries `path,language,isPhone,mixed,sourceUrl,sha256`; `OcrGoldenCatalog` verifies every hash and fails with the fetch command named when the corpus is missing.
-
-| Proof | Ceiling | Result |
-|---|---|---|
-| `Ocr_ThreeScannedPdfs_SearchHitsGroundTruthWord` | 2 minutes | passed, 16.2 s |
-| `OcrGolden_Page28_ArabicSlice_CerWithinCleanCeiling` | 5% clean | failed, page 28 CER 79.1% |
-| `OcrGolden_EightyPages_CerWithinCeiling` | 5 minutes | exceeded, 84 of 84 pages in 696.5 s |
-
-The gate run was killed at its 5-minute cap with 48 of 84 pages done (297.7 s). A separate measurement run without the cap finished all 84 pages in 696.5 s, so the pass is 2.3 times over the ceiling. 15 of 84 pages are inside the 5% clean ceiling; 69 are not.
-
-| Language | Pages | Mean CER | Min | Max | Within 5% |
-|---|---|---|---|---|---|
-| Arabic | 31 | 63.9% | 20.0% | 87.9% | 0 |
-| English | 32 | 16.4% | 1.1% | 98.1% | 11 |
-| French | 8 | 17.6% | 3.8% | 84.8% | 3 |
-| German | 7 | 8.2% | 3.9% | 11.4% | 0 |
-| Spanish | 6 | 137.8% | 66.1% | 468.5% | 0 |
-
-Arabic is the largest gap: the hypothesis for an Arabic page comes back with Latin characters, so the page is reaching the English reader. The Spanish pages are legislative records whose tables do not survive the wikitext ground-truth extraction, which is why CER goes above 100%. Task 6.3.3 stays `partial` and the failing pages are listed in the run output.
-
+Baseline 84-page Wikisource + phone corpus (`artifacts/ocr-golden/`, `manifest.csv`):
+- **Wall-clock:** 84 pages in **696.5 s (~8.3 s/page)** — 2.3× over the 5-minute cap.
+- **Accuracy (pre-reset):** Arabic 31 pages **63.9% mean CER (0 within 5%)**; English 32 pages 16.4%; French 8 pages 17.6%; German 7 pages 8.2%; Spanish 6 pages 137.8% (broken wikitext table extraction).
+- **Action under ADR 0020:** `6.3.1` is re-opened alongside `6.3.3` and `4.3.2/4.3.3/4.3.5` to lift the model/resize freeze, fix the Arabic pipeline defect, drop `MaxSide = 4000` and double-reads, and gate on lightweight retrieval-first OCR performance.

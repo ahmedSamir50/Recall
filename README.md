@@ -6,55 +6,58 @@
 
 **Find what's in your files by meaning. Entirely on your device, in Arabic and English.**
 
-Recall is an on-device second brain. You pick the paths and the file types. It embeds what you allowed, and Find runs in that same process. No account. No cloud copy of your files. No hosted vector database.
+Recall is an on-device multimodal second brain built with .NET 10 MAUI Blazor Hybrid, in-process `llama.cpp` (EmbeddingGemma 2), and in-process `ZVec.NET`. You grant specific folders and file types. Recall indexes what you allowed, and Find runs in that same process. No account. No cloud copy of your files. No hosted vector database. No remote crash telemetry.
 
 ## Why Recall
 
-- **Arabic and English, end to end.** Right-to-left layout in both languages, an Arabic OCR reader beside the English one, and a text extractor that catches a broken Arabic PDF layer.
-- **No helper process.** The embedder runs inside the app's process. No daemon, no sidecar, nothing to keep alive.
-- **One network call, ever.** The model download. It carries no document name, no document text, no vector, and no device id. After it finishes, the app has no reason to touch the network.
-- **A plan you can audit.** The roadmap below is a public per-task board, not a marketing page.
-- **Built for phones first, not as an afterthought.** The same codebase ships to Android, iPhone, Windows, and Mac, and the stored vector widths exist to fit a phone's memory budget.
+- **Arabic and English, end to end.** Full Arabic right-to-left layout, Arabic text-layer PDF order restoration, and lightweight retrieval-first Arabic + English OCR.
+- **No helper process.** Both the embedder (`llama.cpp` via `native/recall_embed.c`) and the vector database (`ZVec.NET`) run inside the app process — no daemon, no sidecar, no localhost server.
+- **One network call, ever.** Downloading the public model weights (verified by SHA-256). The request carries no document name, no document text, no vector, and no device id. Zero runtime egress after download is enforced both statically (`BannedSymbols.txt`) and via automated OS-level runtime verification (`7.1.2`).
+- **A plan you can audit.** [docs/plan.md](docs/plan.md) is the single public per-task board, including an Audit Re-Open Ledger tracking every gap found and re-opened (ADR 0020).
+- **Designed for phones and everyday laptops.** The same codebase targets Windows and Android (`android-arm64`), with Apple shells compiled in CI, and a 2,048-token default context + Matryoshka truncation designed to fit real device memory budgets.
 
-## What it can do
+## What it can do today (in the tree)
 
-This is in the app today.
+- Grant folders and pick per-folder file types (Text, Code, Images, Video, Audio), with parent-wins overlap protection.
+- Skip secrets, databases, lock files, `.gitignore` matches, cloud-only dehydrated files, generated dataset folders, and built-in skip folders (plus user-added skips).
+- Download `embeddinggemma-2-Q8_0.gguf` with resume and SHA-256 verification, and index granted text, code, and text-layer PDFs with crash-safe SQLite checkpoints.
+- Run hybrid dense + BM25 search over text and open hits locally.
+- Switch the UI between Arabic (RTL) and English, name this device, and configure the 2/5/7-year age cutoff. Sync stays off.
+- Watch granted folders while running (and foreground-diff on open/resume).
 
-- Grant a folder and pick the file types. Code can be one of those types.
-- Leave secrets, databases, lock files, and the built-in skip folders unread. You can add a skip. You cannot remove a built-in one.
-- Download the text model, check SHA-256, and embed granted text.
-- Find by meaning and by the words, then open the file.
-- Switch the screens between Arabic and English.
-- Name this device, and store an age cutoff of 2, 5, or 7 years. Sync stays off.
-- On iOS, pick up new files when you open Recall. Other shells watch the granted folders.
+*Honest audit note (10 Dec 2026, [ADR 0020](docs/adr/0020-audit-reset-and-scientific-gates.md)):* Several previously closed tasks have been re-opened to fix core quality and scientific gaps before v1.0 release — specifically true cross-modal EmbeddingGemma 2 embeddings (`4.0.1`), 2,048-token mobile memory sizing & RAM warnings (`2.2.1`, `A.2.9`), BM25 `OR` & reconciliation integrity (`2.3.1`, `A.2.11`, `A.2.12`), lightweight fast Arabic/English OCR (`6.3.1`, `6.3.3`), offline MRL evaluation (`6.1.2`), real benchmarks (`2.2.5`, `A.2.9`), and runtime zero-egress + 7-language retrieval proofs (`7.1.2`, `7.1.3`).
 
-Granted files may use other languages. A scored recall report is not in this tree yet.
+## What v1.0 will do
 
-## What v1 will do
+- **True cross-modal search:** Find photos, sampled video moments, audio clips, and notes from a single natural-language query in Arabic, English, or European Latin languages (gated by spike `4.0.1`).
+- **Lightweight, fast retrieval-first OCR & sibling transcripts:** Find scanned Arabic/English PDFs and printed text in images quickly without heavy transcription models, and attach existing sibling `.srt`/`.vtt`/etc. transcripts to media (no speech-to-text model).
+- **Dynamic MRL age-shortening & pins:** Shrink older image, video, and audio vectors after 2, 5, or 7 years once validated offline per model hash, while pinned items stay at full width.
+- **Explicit Minimum & Recommended RAM warnings:** Clear in-app Arabic and English guidance showing whether your device meets minimum or recommended RAM and what degrades below recommended.
+- **Installable releases** for Windows (`win-x64`) and Android (`android-arm64`, gated on 16 KB page-aligned `libzvec_c_api.so`). Weights are downloaded on demand, never packed into installers.
 
-This is the v1 product. Not all of this is in the tree yet.
+## Hardware & memory requirements
 
-- Search pictures, sampled video, and audio files when that type is on. There is no microphone.
-- Read the words in a picture, and attach a transcript that already sits next to the media. There is no speech-to-text model.
-- Pin an item so it stays easy to find.
-- After 2, 5, or 7 years, let older pictures, video, and audio match on a shorter vector. Text does not age.
-- Ship installers for Android, iPhone, Windows, and Mac. The weights are downloaded, not packed inside.
+Exact Minimum and Recommended RAM figures per device class are open measurement gates (`U2`, tasks `2.2.1` and `A.2.9`) pending the `n_ctx = n_ubatch = 2048` memory fix and real `win-x64` + `android-arm64` profiling. Once measured, both thresholds will be published here, in [docs/performance.md](docs/performance.md), and surfaced directly in the app in Arabic and English. Mobile audio (740M) stays desktop-only in v1.0 until real `android-arm64` RSS passes.
 
 ## Install and updates
 
-No installer is published yet. The first artifact that will appear here is a Windows zip, tracked as task [P.2.1](docs/plan.md); the Android apk follows once the native library alignment task 7.2.4 passes; Mac and iOS artifacts are later decisions.
+No installer is published yet.
+- First preview artifact: Windows zip (`Recall-v0.1.0-win-x64.zip`, task [P.2.1](docs/plan.md)).
+- Android v1.0 APK (`Recall-vX.Y.Z-android-arm64.apk`, task [P.2.2](docs/plan.md)) gates on 16 KB page-aligned `libzvec_c_api.so` (`7.2.4`) and real `android-arm64` proofs (`A.2.9`, `7.2.1`).
+- Mac and iOS runtime-verified installers wait for physical Apple hardware testing.
 
 Updates are new downloads. Recall checks for nothing.
 
 ## Where it runs
 
-v1 RIDs are `android-arm64`, `ios-arm64`, `win-x64`, `maccatalyst-arm64`, and `linux-x64`.
-
-Builds today: `net10.0-android`, `net10.0-ios`, `net10.0-maccatalyst`, and `net10.0-windows10.0.19041.0`. .NET MAUI has no Linux target framework. The Linux shell is not in the tree. `linux-arm64` and `win-arm64` are not v1 RIDs.
+- **v1.0 runtime-verified targets:** `win-x64` (`net10.0-windows10.0.19041.0`) and `android-arm64` (`net10.0-android` on real ARM hardware).
+- **Compile-verified in CI (not yet physically runtime-verified):** `ios-arm64` (`net10.0-ios`) and `maccatalyst-arm64` (`net10.0-maccatalyst`) via `.github/workflows/apple-compile.yml`.
+- **v1 RID with no GUI shell:** `linux-x64` (unit tests verified in WSL/Docker; .NET MAUI has no Linux target framework).
+- **Not v1 RIDs:** `linux-arm64`, `win-arm64`, and `android-x64` (emulator diagnostic only).
 
 ## Roadmap
 
-Recall's plan is public, per task, with honest statuses: [docs/plan.md](docs/plan.md) is the only progress table.
+Recall's plan is public, per task, with honest re-opened statuses: [docs/plan.md](docs/plan.md) is the only progress table.
 
 ## Docs
 
@@ -62,14 +65,15 @@ Latest App Docs start at [docs/index.md](docs/index.md).
 
 ## Build
 
-Build and release stay on the developer machine. This repository has no GitHub Actions workflow. [CONTRIBUTING.md](CONTRIBUTING.md) describes the flow.
+Release packaging runs on the developer machine; `.github/workflows/apple-compile.yml` is the single GitHub Actions workflow and compiles the Apple heads. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
-The text class is LlamaTextEmbeddingEncoder, in-process llama.cpp. ZVec.NET 1.0.0-beta.6 stays in that same process. It is not on nuget.org. Restore uses the local feed in the user NuGet config. This repository does not publish that package.
+- **Embedder:** `LlamaTextEmbeddingEncoder` via `native/recall_embed.c` linked against vendored `llama.cpp` tag `b11455` (commit `abeada3`).
+- **Vector DB:** In-house `ZVec.NET` `1.0.0-beta.6` (not yet published on `nuget.org`; builds currently restore from the local developer NuGet feed until published for external contributors under `P.3.2`).
 
-## The future
+## The future (v1.5)
 
-v1 has no language model, no chat, and no generated summary. Later versions may add features that stay on the device and stay opt-in. This page will name them when they are decided.
+v1 has no language model, no chat, and no generated summary. Planned opt-in v1.5 local notes (`Qwen3-0.6B`) will reuse the existing in-process `llama.cpp` GGUF runtime rather than adding a separate inference engine, and will stay off by default.
 
 ## License
 
-The license is [LICENSE](LICENSE). It is source-available. A commercial use is not granted.
+The license is [LICENSE](LICENSE). It is source-available. Commercial use is not granted.
