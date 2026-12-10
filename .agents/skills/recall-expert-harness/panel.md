@@ -1,6 +1,6 @@
 # Expert panel
 
-Each expert is an Antigravity agent persona (`.agents/agents/<id>.md`) plus a skill (`.agents/skills/<id>/SKILL.md`). The skill is the checklist. The agent is the persona. `canon.md` wins if they disagree.
+Each expert is a persona (`.agents/personas/<id>.md`) plus a skill (`.agents/skills/<id>/SKILL.md`). The skill is the checklist. The persona file is reference-only (not an invocable subagent). `canon.md` wins if they disagree.
 
 The panel is the ids in the table below. Do not search for an expert who is not listed. The first line of `## Expert sign-offs` names one or more of those ids after `Direct:`, from the rows that plan changes. An id not on that line is advisory. Direct and advisory each check their own row once.
 

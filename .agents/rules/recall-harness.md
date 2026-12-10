@@ -1,5 +1,6 @@
 ---
 description: Runs the full Recall expert panel for @recall: plans, and applies development and test rules
+trigger: always_on
 ---
 
 # Recall harness
@@ -40,7 +41,9 @@ Write the YAML once, in the plan. Confidence is an honest account of the check. 
 
 The first line under `## Expert sign-offs` is `Direct:` and one or more ids from `panel.md`. An id not on that line is advisory. Do not write an advisory list. Do not search for an expert who is not in that table.
 
-Check each row once. When that check finds a gap the loaded files can close, close the gap in the plan, then score the closed check once. That second score is final and stays honest. A third pass is a loop: do not re-read the harness, do not re-list the experts, and do not think the check through again.
+Check each row once. When that check finds a gap the loaded files can close, close the gap in memory before writing the plan, then score the closed check once. Write the plan file once and stop — do not edit the plan file again to re-check it in the same turn, and do not open new repo files mid-sign-off to chase secondary nitpicks. That second score is final and stays honest. A third pass is a loop: do not re-read the harness, do not re-list the experts, and do not think the check through again.
+
+On a follow-up turn for the same plan, freeze unchanged sections and already-approved rows. Re-check only the experts whose rows changed or had an open gap (`push-back`, `block`, or `approve-with-conditions`). Do not invent new nitpicks on unchanged sections; flag only newly introduced contradictions or canon violations so the plan converges instead of looping.
 
 The user is the approval gate. A low score does not reject the plan and does not stop the turn. `mitigation` names the gap. `recommendation` names the action. The synthesis names an alternative. Hand the plan to the user with those three. A rejection keeps the honest scores. The next turn closes the named gaps and scores that check. Do not raise a score so the plan looks ready. Record a `push-back` or `block` once, direct or advisory.
 

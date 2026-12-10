@@ -2,7 +2,7 @@
 $ErrorActionPreference = 'Stop'
 
 $root = Resolve-Path (Join-Path $PSScriptRoot '..\..')
-$agentsDir = Join-Path $root '.agents/agents'
+$agentsDir = Join-Path $root '.agents/personas'
 $skillsDir = Join-Path $root '.agents/skills'
 $harnessDir = Join-Path $skillsDir 'recall-expert-harness'
 $panelPath = Join-Path $harnessDir 'panel.md'
@@ -152,7 +152,7 @@ $fanOut = @(
 )
 $scanRoots = @(
     (Join-Path $root '.agents/rules'),
-    (Join-Path $root '.agents/agents'),
+    (Join-Path $root '.agents/personas'),
     (Join-Path $root '.agents/skills')
 )
 foreach ($phrase in $fanOut) {
@@ -163,6 +163,14 @@ foreach ($phrase in $fanOut) {
             $failures.Add("Fan-out phrase still present: $phrase ($($hit.Path))")
         }
     }
+}
+
+if (Test-Path -LiteralPath (Join-Path $root '.agents/agents')) {
+    $failures.Add('.agents/agents must not exist (Antigravity auto-registers it as invocable subagents; keep personas in .agents/personas)')
+}
+
+if ($ruleText -notmatch '(?m)^trigger:\s*always_on\s*$') {
+    $failures.Add('recall-harness.md is missing Antigravity frontmatter trigger: always_on')
 }
 
 foreach ($scanRoot in $scanRoots) {
